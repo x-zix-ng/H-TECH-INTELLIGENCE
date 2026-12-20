@@ -1,0 +1,155 @@
+import streamlit as st
+import requests
+import socket
+import google.generativeai as genai
+
+# Saitin shafi
+st.set_page_config(
+    page_title="H-TECH INTELLIGENCE | AI & Cyber Hub",
+    page_icon="🤖",
+    layout="wide"
+)
+
+# Taken shafi
+st.title("🤖 H-TECH INTELLIGENCE")
+st.subheader("Cybersecurity, OSINT & AI Customer Assistant")
+st.markdown("---")
+
+# Zabin sashe a gefe (Sidebar)
+st.sidebar.header("📌 Zabi Sashen Aiki")
+menu = st.sidebar.radio(
+    "Me kake son yi yau?",
+    (
+        "💬 Hira da Robot (Farashi & Talla)",
+        "📢 Bada Talla / Aiki Kai Tsaye",
+        "🛡️ OSINT & Cyber Tools"
+    )
+)
+
+st.sidebar.markdown("---")
+st.sidebar.info("📞 **Tuntube Mu:**\nWhatsApp/Kira: +234 800 000 0000\nEmail: info@htechintelligence.com")
+
+# ==========================================
+# 1. SASHE NA FARKO: AI CHATBOT (ROBOT)
+# ==========================================
+if menu == "💬 Hira da Robot (Farashi & Talla)":
+    st.header("💬 Yi Hira da H-TECH AI Robot")
+    st.write("Tambayi robot dinmu farashin ayyukanmu, yadda muke tallata haja, ko komai game da tsaron yanar gizo.")
+
+    # Neman API Key daga Streamlit Secrets (don tsaro)
+    api_key = st.secrets.get("GEMINI_API_KEY", None)
+
+    # Bayanan kamfani da farashi da Robot din zai rike a kansa
+    system_instruction = """
+    Kai ne AI Assistant na kamfanin 'H-TECH INTELLIGENCE' wanda ke Najeriya.
+    Aikin ka shine:
+    1. Gaishe da abokan ciniki cikin girmamawa da fara'a (a Hausa ko Turanci, dangane da yaren da suka yi maka magana).
+    2. Fada musu farashin ayyukanmu idan sun tambaya:
+       - Tallan Kasuwanci a Shafinmu (Social Media & Web Ads): ₦15,000 a sati / ₦50,000 a wata.
+       - Gina Website na Kasuwanci (Web Development): Daga ₦150,000 zuwa ₦400,000.
+       - Binciken Tsaron Yanar Gizo (Cybersecurity Audit & OSINT): Daga ₦100,000.
+       - Hadawa da AI Chatbot irin wannan: ₦80,000.
+    3. Idan mutum yana son bada talla ko aiki, ka karbi: Sunansa, Lambar WhatsApp dinsa, da kuma irin tallan/aikin da yake so, sannan ka ce masa ya cike fom din 'Bada Talla / Aiki Kai Tsaye' da ke gefe domin tabbatarwa.
+    Ka rinka ba da amsoshi gajeru, masu dadi da saukin fahimta.
+    """
+
+    # Ajiye tarihin hira (Chat History)
+    if "messages" not in st.session_state:
+        st.session_state.messages = [
+            {"role": "assistant", "content": "Barka da zuwa **H-TECH INTELLIGENCE**! 🤖 Ni ne mataimakin ku na AI. Ya zan iya taimaka muku yau? Kuna son sanin farashin ayyukanmu ne ko kuna da tallar da kuke son mu sanya muku?"}
+        ]
+
+    # Nuna tsoffin sakonni
+    for msg in st.session_state.messages:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+
+    # Wurin rubuta sako
+    if prompt := st.chat_input("Rubuta sakonka a nan (misali: Nawa ne kudin talla?)..."):
+        st.session_state.messages.append({"role": "user", "content": prompt})
+        with st.chat_message("user"):
+            st.markdown(prompt)
+
+        with st.chat_message("assistant"):
+            if api_key:
+                try:
+                    genai.configure(api_key=api_key)
+                    model = genai.GenerativeModel(
+                        model_name="gemini-2.5-flash",
+                        system_instruction=system_instruction
+                    )
+                    # Tura tarihin hira zuwa AI
+                    chat_history = [
+                        {"role": "user" if m["role"] == "user" else "model", "parts": [m["content"]]}
+                        for m in st.session_state.messages[:-1]
+                    ]
+                    chat = model.start_chat(history=chat_history)
+                    response = chat.send_message(prompt)
+                    reply = response.text
+                except Exception as e:
+                    reply = f"Yi hakuri, an samu matsalar sadarwa da kwakwalwar AI: {e}"
+            else:
+                # Idan ba a sa API Key ba tukuna, robot din zai yi amfani da amsoshin gaggawa
+                p_low = prompt.lower()
+                if "farashi" in p_low or "kudi" in p_low or "nawa" in p_low or "price" in p_low:
+                    reply = (
+                        "Ga jadawalin farashin ayyukanmu a **H-TECH INTELLIGENCE**:\n\n"
+                        "* 📢 **Tallan Kasuwanci (Ads):** ₦15,000 (Sati 1) | ₦50,000 (Wata 1)\n"
+                        "* 🌐 **Gina Website:** Daga ₦150,000\n"
+                        "* 🤖 **Gina AI Chatbot:** ₦80,000\n"
+                        "* 🛡️ **Binciken Tsaro (Cyber Audit):** Daga ₦100,000\n\n"
+                        "Kuna son mu fara muku wani aiki ne?"
+                    )
+                elif "talla" in p_low or "ads" in p_low or "tallata" in p_low:
+                    reply = "Muna maraba da tallan ku! 🎉 Don Allah ku shiga sashen **'📢 Bada Talla / Aiki Kai Tsaye'** da ke gefen hagu, ku cike sunanku, lambar WhatsApp, da bayanin tallan."
+                else:
+                    reply = "Na ji sakon ku! Don sanin farashi, ku rubuta **'farashi'**. Idan kuma talla za ku bayar, ku rubuta **'talla'** ko ku danna sashen bada talla da ke gefe."
+
+            st.markdown(reply)
+            st.session_state.messages.append({"role": "assistant", "content": reply})
+
+# ==========================================
+# 2. SASHE NA BIYU: KARBAR TALLACE-TALLACE
+# ==========================================
+elif menu == "📢 Bada Talla / Aiki Kai Tsaye":
+    st.header("📢 Fom din Karbar Talla da Ayyuka")
+    st.write("Cike wannan fom din domin tura mana tallan kasuwancin ku ko neman aiki. Ma'aikatanmu za su tuntube ku nan take.")
+
+    with st.form("ad_submission_form", clear_on_submit=True):
+        name = st.text_input("Cikakken Suna ko Sunan Kamfani *")
+        phone = st.text_input("Lambar WhatsApp ko Kira (misali: 08012345678) *")
+        service_type = st.selectbox(
+            "Zabi Irin Talla ko Aikin da kake so *",
+            [
+                "Tallan Kasuwanci - Sati 1 (₦15,000)",
+                "Tallan Kasuwanci - Wata 1 (₦50,000)",
+                "Gina Website (Daga ₦150,000)",
+                "Hada AI Chatbot (₦80,000)",
+                "Binciken Tsaron Yanar Gizo (Daga ₦100,000)"
+            ]
+        )
+        ad_details = st.text_area("Rubuta bayanin tallan naka ko sakon da kake son mu tallata *")
+        submitted = st.form_submit_button("Tura Talla / Bukata 🚀")
+
+        if submitted:
+            if name and phone and ad_details:
+                st.success(f"Mun gode **{name}**! 🎉 Mun karbi bukatar ka ta **{service_type}**.")
+                st.info(f"Za mu tuntube ka ta lambar **{phone}** nan ba da dadewa ba domin kammala biyan kudi da fara aiki.")
+                # Zaka iya hada wannan da Google Sheets ko Email nan gaba
+            else:
+                st.error("Da fatan za a cike dukkan guraben da suke da alamar tauraro (*).")
+
+# ==========================================
+# 3. SASHE NA UKU: OSINT & CYBER TOOLS
+# ==========================================
+elif menu == "🛡️ OSINT & Cyber Tools":
+    st.header("🛡️ Binciken Tsaron Yanar Gizo (OSINT)")
+    domain = st.text_input("Shigar da sunan website don bincike (misali: google.com):", "")
+    if st.button("Bincika"):
+        if domain:
+            try:
+                clean_domain = domain.replace("https://", "").replace("http://", "").split("/")[0]
+                ip_address = socket.gethostbyname(clean_domain)
+                st.success(f"IP Address na **{clean_domain}** shine: `{ip_address}`")
+            except Exception as e:
+                st.error(f"An samu matsala: {e}")
